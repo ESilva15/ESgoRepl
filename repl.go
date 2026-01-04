@@ -2,11 +2,11 @@
 package repl
 
 import (
-	"bufio"
 	"fmt"
-	"io"
 	"os"
 	"strings"
+
+	"golang.org/x/term"
 )
 
 var DefaultCfg = REPLCfg{
@@ -108,36 +108,58 @@ func parseArgs(l string) ([]string, error) {
 }
 
 func (r *REPL) mainLoop() {
-	reader := bufio.NewReader(os.Stdin)
+	// reader := bufio.NewReader(os.Stdin)
+	fd := int(os.Stdin.Fd())
+
+	oldState, err := term.MakeRaw(fd)
+	if err != nil {
+		panic(err)
+	}
+	defer term.Restore(fd, oldState)
+
+	buf := make([]byte, 8)
+	var buffer []byte
+
 	for {
 		r.printPrompt()
-		line, err := reader.ReadString('\n')
+
+		// We read the input on stdin and capture all types of inputs!
+		_, err := os.Stdin.Read(buf)
 		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			fmt.Println("error: ", err)
-			continue
+			panic(err)
 		}
 
-		args, err := parseArgs(line)
-		if err != nil {
-			fmt.Printf("%s\n", err.Error())
-		}
+		buffer = append(buffer, buf...)
 
-		command, exists := r.Commands[args[0]]
-		if exists {
-			err = command.Action(r, args[1:])
-			if err != nil {
-				fmt.Printf("error: %s\n", err.Error())
-			}
-		} else {
-			fmt.Printf("No such command `%s`\n", args[0])
-		}
+		fmt.Printf("%s", buffer)
 
-		if r.Stop {
-			break
-		}
+		// line, err := reader.ReadString('\n')
+		// if err != nil {
+		// 	if err == io.EOF {
+		// 		break
+		// 	}
+		// 	fmt.Println("error: ", err)
+		// 	continue
+		// }
+		//
+		// args, err := parseArgs(line)
+		// if err != nil {
+		// 	fmt.Printf("%s\n", err.Error())
+		// }
+		//
+		// command, exists := r.Commands[args[0]]
+		// if exists {
+		// 	err = command.Action(r, args[1:])
+		// 	if err != nil {
+		// 		fmt.Printf("error: %s\n", err.Error())
+		// 	}
+		// } else {
+		// 	fmt.Printf("No such command `%s`\n", args[0])
+		// }
+		//
+		// if r.Stop {
+		// 	break
+		// }
 	}
 }
 
